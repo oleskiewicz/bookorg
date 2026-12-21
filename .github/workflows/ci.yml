@@ -1,15 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build:
-    name: Build
+  release:
+    name: Release build
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
-      - run: cargo build
+      - run: cargo build --release --locked --bin bookorg
+      - run: ./target/release/bookorg --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bookorg-${{ runner.os }}-${{ runner.arch }}
+          path: target/release/bookorg
+          if-no-files-found: error
 
   test:
     name: Test
@@ -18,10 +35,10 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
-      - run: cargo test
+      - run: cargo test --locked
 
   lint:
     name: Lint
@@ -30,13 +47,8 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
-      - run: cargo clippy -- -D warnings
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+      - run: cargo clippy --locked -- -D warnings
