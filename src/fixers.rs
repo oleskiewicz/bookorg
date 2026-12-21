@@ -29,7 +29,7 @@ pub fn run_fixers(book: &mut Book, _dry_run: bool) -> Result<bool> {
 
 fn normalise_field(field: String) -> String {
     let new_field = MULTI_WS_RE.replace_all(&field, " ");
-    return new_field
+    new_field
         .trim()
         .to_owned()
         .cow_replace('[', "(")
@@ -39,7 +39,7 @@ fn normalise_field(field: String) -> String {
         .cow_replace('”', "\"")
         .cow_replace('‘', "'")
         .cow_replace('’', "'")
-        .to_string();
+        .to_string()
 }
 
 fn fix_author(old_author: Option<String>) -> Option<String> {
