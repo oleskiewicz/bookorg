@@ -22,18 +22,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-      - run: cargo build --release --locked --bin bookorg
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - if: runner.os == 'Linux'
+        run: go build -trimpath -o bookorg .
       - name: Combine Intel and Apple Silicon binaries
         if: runner.os == 'macOS'
         run: |
-          rustup target add aarch64-apple-darwin
-          cargo build --release --locked --bin bookorg --target aarch64-apple-darwin
-          lipo -create target/release/bookorg target/aarch64-apple-darwin/release/bookorg -output bookorg
+          GOARCH=amd64 go build -trimpath -o bookorg-amd64 .
+          GOARCH=arm64 go build -trimpath -o bookorg-arm64 .
+          lipo -create bookorg-amd64 bookorg-arm64 -output bookorg
           lipo bookorg -verify_arch x86_64 arm64
-      - if: runner.os == 'Linux'
-        run: cp target/release/bookorg bookorg
       - run: ./bookorg --version
       - uses: actions/upload-artifact@v7
         with:
@@ -49,19 +50,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-      - run: cargo test --locked
-
-  lint:
-    name: Lint
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked -- -D warnings
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
