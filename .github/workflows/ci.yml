@@ -58,3 +58,36 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
+
+  publish:
+    name: Publish GitHub release
+    needs: [release, test]
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bookorg-*
+          path: builds
+      - name: Publish binaries for stable version tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+
+          mv builds/bookorg-Linux-X64/bookorg bookorg-Linux-X64
+          mv builds/bookorg-macOS-universal/bookorg bookorg-macOS-universal
+          url="$GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag"
+          gh release create "$tag" --verify-tag --title "$tag" \
+            bookorg-Linux-X64 bookorg-macOS-universal --notes-file - <<EOF
+          - [Linux x86-64]($url/bookorg-Linux-X64)
+          - [macOS universal (Intel and Apple Silicon)]($url/bookorg-macOS-universal)
+          EOF
